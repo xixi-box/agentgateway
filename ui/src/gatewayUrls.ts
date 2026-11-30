@@ -105,12 +105,12 @@ function playgroundEndpoint(
 	};
 }
 
-function llmGatewayRefs(config: GatewayConfig | null | undefined) {
+export function llmGatewayRefs(config: GatewayConfig | null | undefined) {
 	const refs = gatewayRefs(config?.llm?.gateways);
 	if (refs.length) return refs;
 	if (
 		config?.llm &&
-		config.gateways?.default &&
+		defaultGatewaySupportsHttp(config) &&
 		config.llm.port == null &&
 		config.llm.tls == null
 	) {
@@ -119,13 +119,20 @@ function llmGatewayRefs(config: GatewayConfig | null | undefined) {
 	return [];
 }
 
-function mcpGatewayRefs(config: GatewayConfig | null | undefined) {
+export function mcpGatewayRefs(config: GatewayConfig | null | undefined) {
 	const refs = gatewayRefs(config?.mcp?.gateways);
 	if (refs.length) return refs;
-	if (config?.mcp && config.gateways?.default && config.mcp.port == null) {
+	if (config?.mcp && defaultGatewaySupportsHttp(config) && config.mcp.port == null) {
 		return ['default'];
 	}
 	return [];
+}
+
+function defaultGatewaySupportsHttp(config: GatewayConfig) {
+	const gateway = config.gateways?.default;
+	if (!gateway) return false;
+	const listeners = gateway.listeners?.length ? gateway.listeners : [gateway];
+	return listeners.some(({ protocol }) => protocol !== 'TCP' && protocol !== 'TLS');
 }
 
 function uiGatewayRefs(config: GatewayConfig | null | undefined) {

@@ -4,6 +4,7 @@ import {
 	configWithClaudeSubscriptionKey,
 	emptyConfig,
 	fileResources,
+	implicitDefaultGatewayConfig,
 	mockGateway,
 	mockXdsGateway,
 	populatedConfig,
@@ -46,6 +47,71 @@ test('core pages render with mocked gateway data', async ({ page }) => {
 		await expect(page.locator('body')).not.toContainText('Configuration API unavailable');
 	}
 });
+
+for (const { scenario, gateways, mcp, llm, labels } of [
+	{
+		scenario: 'implicit default gateway',
+		gateways: { default: { port: 4000 } },
+		mcp: {},
+		llm: {},
+		labels: ['Gateway default', 'Gateway default']
+	},
+	{
+		scenario: 'explicit gateway references',
+		gateways: { default: { port: 4000 }, public: { port: 8080 } },
+		mcp: { gateways: 'public' },
+		llm: { gateways: ['public', 'default'] },
+		labels: ['Gateway public', 'Gateway public, default']
+	},
+	{
+		scenario: 'explicit ports on standalone listeners',
+		gateways: { default: { port: 4000 } },
+		mcp: { gateways: [], port: 3100 },
+		llm: { port: 4100 },
+		labels: ['Port 3100', 'Port 4100']
+	},
+	{
+		scenario: 'empty MCP references and standalone LLM TLS',
+		gateways: { default: { port: 8080, listeners: [{ name: 'web', protocol: 'HTTP' }] } },
+		mcp: { gateways: [] },
+		llm: { tls: { cert: 'cert.pem', key: 'key.pem' } },
+		labels: ['Gateway default', 'Port 4000']
+	},
+	{
+		scenario: 'TCP-only default gateway',
+		gateways: { default: { port: 8080, protocol: 'TCP' } },
+		mcp: {},
+		llm: {},
+		labels: ['Port 3000', 'Port 4000']
+	},
+	{
+		scenario: 'no default gateway',
+		gateways: { public: { port: 8080 } },
+		mcp: {},
+		llm: {},
+		labels: ['Port 3000', 'Port 4000']
+	}
+]) {
+	test(`home shows surface endpoints: ${scenario}`, async ({ page }) => {
+		const config = implicitDefaultGatewayConfig();
+		await mockGateway(page, {
+			...config,
+			binds: [],
+			gateways,
+			ui: scenario === 'implicit default gateway' ? { gateways: 'default' } : undefined,
+			mcp: { ...(config.mcp as Record<string, unknown>), ...mcp },
+			llm: { ...(config.llm as Record<string, unknown>), ...llm }
+		});
+		await page.goto('/');
+
+		for (const [index, surface] of ['MCP', 'LLM'].entries()) {
+			const row = page.locator('.surface-row').filter({
+				has: page.getByText(surface, { exact: true })
+			});
+			await expect.soft(row.locator('.surface-metrics > span').last()).toHaveText(labels[index]);
+		}
+	});
+}
 
 test('log detail renders the normalized conversation', async ({ page }) => {
 	await mockGateway(page);

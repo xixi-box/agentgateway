@@ -748,6 +748,15 @@ pub struct Config {
 }
 
 impl<K: Key> Pool<K> {
+	pub(crate) fn unpooled(&self, key: K, connection: HttpConnection) -> Pooled<K> {
+		Pooled {
+			value: Some((key, connection)),
+			is_reused: false,
+			pool: Weak::new(),
+			settings: self.settings.clone(),
+		}
+	}
+
 	pub fn new<E, M>(config: Config, executor: E, timer: M) -> Pool<K>
 	where
 		E: hyper::rt::Executor<exec::BoxSendFuture> + Send + Sync + Clone + 'static,

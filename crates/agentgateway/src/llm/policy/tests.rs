@@ -4661,3 +4661,180 @@ mod webhook_mask {
 		}
 	}
 }
+
+mod webhook_http2_retry {
+	use std::cell::Cell;
+
+	use bytes::Bytes;
+	use rstest::rstest;
+	use tokio::io::{AsyncReadExt, AsyncWriteExt};
+	use tokio::net::{TcpListener, TcpStream};
+
+	use super::*;
+	use crate::llm::types::completions;
+
+	#[derive(Clone, Copy)]
+	enum PeerFailure {
+		Refused,
+		GoAwayUnprocessed,
+		GoAwayPossiblyProcessed,
+		Cancel,
+	}
+
+	async fn refuse_request(io: &mut TcpStream, failure: PeerFailure) {
+		let mut preface = [0; 24];
+		io.read_exact(&mut preface).await.unwrap();
+		assert_eq!(&preface, b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+		// Empty server SETTINGS frame.
+		io.write_all(&[0, 0, 0, 4, 0, 0, 0, 0, 0]).await.unwrap();
+
+		let stream_id = loop {
+			let mut frame = [0; 9];
+			io.read_exact(&mut frame).await.unwrap();
+			let len = u32::from_be_bytes([0, frame[0], frame[1], frame[2]]);
+			io.read_exact(&mut vec![0; len as usize]).await.unwrap();
+			// Wait for the POST body to be sent, then fail before response headers.
+			if frame[3] == 0 && frame[4] & 1 != 0 {
+				break [frame[5], frame[6], frame[7], frame[8]];
+			}
+		};
+
+		match failure {
+			PeerFailure::GoAwayUnprocessed | PeerFailure::GoAwayPossiblyProcessed => {
+				let last_stream = if matches!(failure, PeerFailure::GoAwayUnprocessed) {
+					[0; 4]
+				} else {
+					stream_id
+				};
+				let mut frame = [0, 0, 8, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+				frame[9..13].copy_from_slice(&last_stream);
+				io.write_all(&frame).await.unwrap();
+				if matches!(failure, PeerFailure::GoAwayPossiblyProcessed) {
+					io.shutdown().await.unwrap();
+				}
+			},
+			PeerFailure::Refused | PeerFailure::Cancel => {
+				let reason = if matches!(failure, PeerFailure::Refused) {
+					h2::Reason::REFUSED_STREAM
+				} else {
+					h2::Reason::CANCEL
+				};
+				let mut frame = [0, 0, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+				frame[5..9].copy_from_slice(&stream_id);
+				frame[9..13].copy_from_slice(&u32::from(reason).to_be_bytes());
+				io.write_all(&frame).await.unwrap();
+			},
+		}
+	}
+
+	async fn answer_request(io: TcpStream) {
+		let mut conn = h2::server::handshake(io).await.unwrap();
+		let (req, mut respond) = conn.accept().await.unwrap().unwrap();
+		assert_eq!(req.method(), ::http::Method::POST);
+		assert_eq!(req.uri().path(), "/configured-guard");
+		assert_eq!(req.headers()["x-guard"], "guard-value");
+		let mut body = req.into_body();
+		let mut payload = Vec::new();
+		let read = async {
+			while let Some(data) = body.data().await {
+				payload.extend_from_slice(&data.unwrap());
+			}
+		};
+		tokio::select! {
+			() = read => {},
+			stream = conn.accept() => panic!("unexpected stream while reading: {stream:?}"),
+		}
+		let payload: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+		assert_eq!(payload["body"]["messages"][0]["content"], "guard this");
+		let mut send = respond
+			.send_response(::http::Response::new(()), false)
+			.unwrap();
+		send
+			.send_data(
+				Bytes::from_static(br#"{"action":{"body":"denied","status_code":403}}"#),
+				true,
+			)
+			.unwrap();
+		assert!(
+			conn.accept().await.is_none(),
+			"unexpected extra webhook request"
+		);
+	}
+
+	#[rstest]
+	#[case::goaway(PeerFailure::GoAwayUnprocessed, true, None)]
+	#[case::refused_stream(PeerFailure::Refused, true, None)]
+	#[case::goaway_processed(PeerFailure::GoAwayPossiblyProcessed, false, None)]
+	#[case::cancel(PeerFailure::Cancel, false, None)]
+	#[case::exhausted_fail_closed(PeerFailure::Refused, true, Some(FailureMode::FailClosed))]
+	#[case::exhausted_fail_open(PeerFailure::Refused, true, Some(FailureMode::FailOpen))]
+	#[tokio::test]
+	async fn retries_only_unprocessed_calls_on_a_new_connection(
+		#[case] failure: PeerFailure,
+		#[case] retry: bool,
+		#[case] retry_failure_mode: Option<FailureMode>,
+	) {
+		let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+		let policy: Policy = serde_json::from_value(serde_json::json!({
+			"promptGuard": {"request": [{"webhook": {
+				"target": {
+					"host": listener.local_addr().unwrap().to_string(),
+					"policies": {"http": {"version": "HTTP/2.0"}}
+				},
+				"headers": {":path": "\"/configured-guard\"", "x-guard": "\"guard-value\""},
+				"failureMode": retry_failure_mode.unwrap_or(FailureMode::FailClosed)
+			}}]}
+		}))
+		.unwrap();
+		let mut request: completions::Request = serde_json::from_value(serde_json::json!({
+			"model": "test",
+			"messages": [{"role": "user", "content": "guard this"}]
+		}))
+		.unwrap();
+		let client = crate::test_helpers::policy_client();
+		let headers = HeaderMap::new();
+		let attempts = Cell::new(0);
+
+		let result = tokio::time::timeout(Duration::from_secs(5), async {
+			let call = policy.apply_prompt_guard(&client, &mut request, &headers, None, None, None);
+			let serve = async {
+				let (mut first, _) = listener.accept().await.unwrap();
+				attempts.set(1);
+				refuse_request(&mut first, failure).await;
+				let (mut second, _) = listener.accept().await.unwrap();
+				attempts.set(2);
+				assert!(retry, "ambiguous transport failure must not be retried");
+				if retry_failure_mode.is_some() {
+					refuse_request(&mut second, PeerFailure::Refused).await;
+					let _third = listener.accept().await.unwrap();
+					panic!("webhook call retried more than once");
+				}
+				answer_request(second).await;
+				drop(first);
+			};
+			tokio::pin!(serve, call);
+			tokio::select! {
+				biased;
+				() = &mut serve => panic!("webhook server finished before the guard returned"),
+				result = &mut call => result,
+			}
+		})
+		.await
+		.expect("guard should return within the test deadline");
+
+		if retry_failure_mode == Some(FailureMode::FailOpen) {
+			assert!(
+				result.unwrap().is_none(),
+				"exhausted retry should fail open"
+			);
+		} else if retry && retry_failure_mode.is_none() {
+			let (response, _) = result
+				.expect("unprocessed webhook call should be retried")
+				.unwrap();
+			assert_eq!(response.status(), ::http::StatusCode::FORBIDDEN);
+		} else {
+			assert!(result.is_err(), "unrecoverable failure should fail closed");
+		}
+		assert_eq!(attempts.get(), if retry { 2 } else { 1 });
+	}
+}

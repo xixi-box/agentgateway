@@ -33,6 +33,10 @@ use crate::common::{Exec, SyncWrapper, timer};
 
 type BoxSendFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
 
+/// Request extension that sends the request over a dedicated new connection.
+#[derive(Clone, Copy)]
+pub struct FreshConnection;
+
 /// A Client to make outgoing HTTP requests.
 ///
 /// `Client` is cheap to clone and cloning is the recommended way to share a `Client`. The
@@ -172,11 +176,12 @@ where
 		self,
 		mut req: Request<RequestBody>,
 	) -> Result<Response<axum_core::body::Body>, Error> {
+		let fresh = req.extensions_mut().remove::<FreshConnection>().is_some();
 		// We may change URI so clone it to keep the original
 		let uri = req.uri().clone();
 
 		loop {
-			req = match self.try_send_request(req).await {
+			req = match self.try_send_request(req, fresh).await {
 				Ok(resp) => return Ok(resp),
 				Err(TrySendError::Nope(err)) => return Err(err),
 				Err(TrySendError::Retryable {
@@ -184,9 +189,7 @@ where
 					error,
 					connection_reused,
 				}) => {
-					if !connection_reused {
-						// if client disabled, don't retry
-						// a fresh connection means we definitely can't retry
+					if fresh || !connection_reused {
 						return Err(error);
 					}
 
@@ -205,15 +208,25 @@ where
 	async fn try_send_request(
 		&self,
 		req: Request<RequestBody>,
+		fresh: bool,
 	) -> Result<Response<axum_core::body::Body>, TrySendError<RequestBody>> {
 		let (parts, body) = req.into_parts();
 
-		let mut pooled = self
-			.connection_for(&parts)
-			.await
+		let mut pooled = if fresh {
+			let key = parts
+				.extensions
+				.get::<PK>()
+				.ok_or_else(|| TrySendError::Nope(e!(NoPoolKey)))?;
+			self
+				.connect_to(parts.version, key.clone())
+				.await
+				.map(|conn| self.pool.unpooled(key.clone(), conn))
+		} else {
 			// `connection_for` already retries checkout errors, so if
 			// it returns an error, there's not much else to retry
-			.map_err(TrySendError::Nope)?;
+			self.connection_for(&parts).await
+		}
+		.map_err(TrySendError::Nope)?;
 		let mut req = Request::from_parts(parts, body);
 
 		if pooled.is_http1() {

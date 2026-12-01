@@ -14,6 +14,17 @@ use tracing::{Instrument, debug, error, trace, warn};
 
 use crate::Key;
 
+/// Classify the h2 cause of a failed HTTP/2 request before response headers.
+pub fn is_unprocessed_stream_error(error: &(dyn std::error::Error + 'static)) -> bool {
+	error.downcast_ref::<h2::Error>().is_some_and(|error| {
+		// h2 reports a remote GOAWAY to streams above the peer's last-stream-id
+		// and to attempts to open a new stream after GOAWAY.
+		error.is_remote()
+			&& (error.is_go_away()
+				|| (error.is_reset() && error.reason() == Some(h2::Reason::REFUSED_STREAM)))
+	})
+}
+
 /// A non-successful response to an HTTP/2 CONNECT request.
 ///
 /// Callers that establish protocol-specific tunnels may need the response

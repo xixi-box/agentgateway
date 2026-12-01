@@ -1283,6 +1283,67 @@ llm:
 }
 
 #[tokio::test]
+async fn llm_model_router_handles_legacy_openai_completions() {
+	let completion = br#"{
+		"object": "text_completion",
+		"model": "legacy-completion-model",
+		"choices": [{"text": " world", "index": 0, "finish_reason": "stop"}],
+		"usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
+	}"#;
+	let mock = body_mock(completion).await;
+	let config = format!(
+		r#"
+llm:
+  port: 0
+  models:
+  - name: openai/*
+    provider: openAI
+    transformation:
+      model: llmRequest.model.stripPrefix("openai/")
+    params:
+      baseUrl: http://{}/v1
+"#,
+		mock.address()
+	);
+	let t = setup_local_llm_config(&config).await;
+	let path = "/v1/completions?trace=legacy-completion";
+	let request_body = json!({
+		"model": "openai/legacy-completion-model",
+		"prompt": ["Hello", "Goodbye"],
+		"max_tokens": 5
+	});
+	let res = RequestBuilder::new(Method::POST, &format!("http://lo{path}"))
+		.header(header::CONTENT_TYPE, "application/json")
+		.body(Body::from(request_body.to_string()))
+		.send(t.serve_http(strng::literal!("bind/0")))
+		.await
+		.unwrap();
+	assert_eq!(res.status(), StatusCode::OK);
+	let response_body: Value = serde_json::from_slice(&read_body_raw(res.into_body()).await).unwrap();
+	assert_eq!(
+		response_body,
+		serde_json::from_slice::<Value>(completion).unwrap()
+	);
+
+	let upstream = single_upstream_request(&mock).await;
+	assert_eq!(&upstream.url[Position::BeforePath..], path);
+	let upstream_body: Value = serde_json::from_slice(&upstream.body).unwrap();
+	let mut expected_body = request_body;
+	expected_body["model"] = json!("legacy-completion-model");
+	assert_eq!(upstream_body, expected_body);
+
+	let log =
+		agent_core::telemetry::testing::eventually_find(&[("scope", "request"), ("http.path", path)])
+			.await
+			.unwrap();
+	let want = json!({
+		"gen_ai.usage.input_tokens": 3,
+		"gen_ai.usage.output_tokens": 2
+	});
+	assert!(is_json_subset(&want, &log), "want={want:#?} got={log:#?}");
+}
+
+#[tokio::test]
 async fn llm_model_router_handles_multipart_audio_detect_request() {
 	let mock = body_mock(br#"{"text":"Hello world","usage":{"type":"duration","seconds":9}}"#).await;
 	let config = format!(

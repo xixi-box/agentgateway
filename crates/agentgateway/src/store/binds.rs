@@ -3061,6 +3061,8 @@ mod tests {
 			crate::http::route::best_match_for_route(route, &request).is_some()
 		};
 		for path in [
+			"/v1/completions?trace=legacy",
+			"/v1/chat/completions",
 			"/v1/messages",
 			"/v1/models",
 			"/v1/audio/transcriptions",
@@ -3083,6 +3085,9 @@ mod tests {
 		for path in [
 			"/",
 			"/custom",
+			"/completions",
+			"/other/v1/completions",
+			"/v1/completions/extra",
 			"/other/v1/messages",
 			"/v1/messages/extra",
 			"/foo/v1/models",

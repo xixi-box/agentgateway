@@ -86,6 +86,7 @@ static SERVING_ENDPOINTS: LazyLock<Vec<ServingEndpoint>> = LazyLock::new(|| {
 			Some(Op::CountTokens),
 		),
 		("/v1/chat/completions", Some(Completions), Some(Op::Chat)),
+		("/v1/completions", Some(Detect), None),
 		("/v1/messages", Some(Messages), Some(Op::Chat)),
 		("/v1/responses", Some(Responses), Some(Op::Chat)),
 		("/v1/responses/compact", Some(Detect), Some(Op::Compaction)),

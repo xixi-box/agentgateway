@@ -7500,11 +7500,22 @@
       "type": "object",
       "properties": {
         "keys": {
-          "description": "API keys that are accepted by this policy.",
+          "description": "API keys that are accepted by this policy. Use an empty list to accept only keys from the source.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/LocalAPIKey"
           }
+        },
+        "source": {
+          "description": "Custom HTTP routes can set `source: llm` to also accept keys from `llm.policies.apiKey`,\nincluding keys managed through the UI or admin API. If both lists define a key,\nthe LLM definition takes precedence. Mode and credential location are set by this policy.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/APIKeySource"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "mode": {
           "description": "Controls whether requests must include a valid API key.",
@@ -7686,6 +7697,12 @@
     },
     "APIKeyHash": {
       "type": "string"
+    },
+    "APIKeySource": {
+      "type": "string",
+      "enum": [
+        "llm"
+      ]
     },
     "APIKeyMode": {
       "description": "Validation mode for API key authentication.",
@@ -14450,6 +14467,17 @@
                   "prefix": "Bearer "
                 }
               }
+            },
+            "source": {
+              "description": "Custom HTTP routes can set `source: llm` to also accept keys from `llm.policies.apiKey`,\nincluding keys managed through the UI or admin API. If both lists define a key,\nthe LLM definition takes precedence. Mode and credential location are set by this policy.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/APIKeySource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "mode": {
               "description": "Controls whether requests must include a valid API key.",

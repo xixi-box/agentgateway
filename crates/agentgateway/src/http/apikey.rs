@@ -439,8 +439,14 @@ impl crate::store::RequestPolicyTrait for APIKeyAuthentication {
 
 #[apply(schema_de!)]
 pub struct LocalAPIKeys {
-	/// API keys that are accepted by this policy.
+	/// API keys that are accepted by this policy. Use an empty list to accept only keys from the source.
 	pub keys: Vec<LocalAPIKey>,
+
+	/// Custom HTTP routes can set `source: llm` to also accept keys from `llm.policies.apiKey`,
+	/// including keys managed through the UI or admin API. If both lists define a key,
+	/// the LLM definition takes precedence. Mode and credential location are set by this policy.
+	#[serde(default)]
+	pub(crate) source: Option<APIKeySource>,
 
 	/// Controls whether requests must include a valid API key.
 	#[serde(default)]
@@ -449,6 +455,11 @@ pub struct LocalAPIKeys {
 	/// Where to read the API key from in incoming requests.
 	#[serde(default)]
 	pub location: AuthorizationLocation,
+}
+
+#[apply(schema_de!)]
+pub(crate) enum APIKeySource {
+	Llm,
 }
 
 #[apply(schema_de!)]
@@ -572,6 +583,10 @@ impl LocalAPIKey {
 
 impl LocalAPIKeys {
 	pub fn compile(self) -> anyhow::Result<APIKeyAuthentication> {
+		anyhow::ensure!(
+			self.source.is_none(),
+			"apiKey.source is only supported on custom HTTP routes"
+		);
 		Ok(APIKeyAuthentication {
 			users: Arc::new(
 				self

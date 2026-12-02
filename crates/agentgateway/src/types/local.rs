@@ -3300,6 +3300,44 @@ struct TCPFilterOrPolicy {
 	backend_tls: Option<LocalBackendTLS>,
 }
 
+fn resolve_route_api_key_sources(config: &mut LocalConfig) -> anyhow::Result<()> {
+	use crate::http::apikey::APIKeySource;
+
+	let llm_policy = config
+		.llm
+		.as_ref()
+		.and_then(|llm| llm.policies.as_ref())
+		.and_then(|policies| policies.gateway.api_key.as_ref());
+	let routes = config
+		.routes
+		.iter_mut()
+		.map(|attached| &mut attached.route)
+		.chain(
+			config
+				.binds
+				.iter_mut()
+				.flat_map(|bind| &mut bind.listeners)
+				.flat_map(|listener| listener.routes.iter_mut().flatten()),
+		)
+		.chain(
+			config
+				.route_groups
+				.iter_mut()
+				.flat_map(|group| &mut group.routes),
+		);
+
+	for route in routes {
+		let Some(policy) = route.policies.as_mut().and_then(|p| p.api_key.as_mut()) else {
+			continue;
+		};
+		if let Some(APIKeySource::Llm) = policy.source.take() {
+			let llm_policy = llm_policy.context("apiKey.source: llm requires llm.policies.apiKey")?;
+			policy.keys.extend(llm_policy.keys.iter().cloned());
+		}
+	}
+	Ok(())
+}
+
 async fn convert(
 	resources: &crate::resource_manager::ResourceFetcher,
 	gateway: ListenerTarget,
@@ -3308,6 +3346,7 @@ async fn convert(
 ) -> anyhow::Result<NormalizedLocalConfig> {
 	apply_implicit_default_gateway(&mut i);
 	validate_local_listener_ports(&i)?;
+	resolve_route_api_key_sources(&mut i)?;
 	let LocalConfig {
 		config: local_runtime_config,
 		mut frontend_policies,

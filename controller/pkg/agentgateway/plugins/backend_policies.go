@@ -557,6 +557,7 @@ func translateBackendTLS(ctx PolicyCtx, policy *agentgateway.AgentgatewayPolicy)
 					ctx.Krt,
 					ctx.Collections.ConfigMaps,
 					ctx.Collections.Secrets,
+					ctx.Collections.ClusterTrustBundles,
 					policy.Namespace,
 					ref,
 				)

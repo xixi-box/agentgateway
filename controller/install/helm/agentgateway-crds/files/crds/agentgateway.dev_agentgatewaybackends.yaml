@@ -1286,13 +1286,15 @@ spec:
                                                                 system's trusted certificates are used.
                                                               items:
                                                                 description: |-
-                                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                                 properties:
                                                                   key:
                                                                     description: |-
                                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                      Omitted defaults to `ca.crt`.
+                                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                     maxLength: 253
                                                                     minLength: 1
                                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -1307,6 +1309,7 @@ spec:
                                                                     enum:
                                                                     - ConfigMap
                                                                     - Secret
+                                                                    - ClusterTrustBundle
                                                                     type: string
                                                                   name:
                                                                     description: Name
@@ -1906,13 +1909,15 @@ spec:
                                                                 system's trusted certificates are used.
                                                               items:
                                                                 description: |-
-                                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                                 properties:
                                                                   key:
                                                                     description: |-
                                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                      Omitted defaults to `ca.crt`.
+                                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                     maxLength: 253
                                                                     minLength: 1
                                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -1927,6 +1932,7 @@ spec:
                                                                     enum:
                                                                     - ConfigMap
                                                                     - Secret
+                                                                    - ClusterTrustBundle
                                                                     type: string
                                                                   name:
                                                                     description: Name
@@ -2546,13 +2552,15 @@ spec:
                                                                 system's trusted certificates are used.
                                                               items:
                                                                 description: |-
-                                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                                 properties:
                                                                   key:
                                                                     description: |-
                                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                      Omitted defaults to `ca.crt`.
+                                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                     maxLength: 253
                                                                     minLength: 1
                                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -2567,6 +2575,7 @@ spec:
                                                                     enum:
                                                                     - ConfigMap
                                                                     - Secret
+                                                                    - ClusterTrustBundle
                                                                     type: string
                                                                   name:
                                                                     description: Name
@@ -3571,13 +3580,15 @@ spec:
                                                             system's trusted certificates are used.
                                                           items:
                                                             description: |-
-                                                              LocalCACertificateRef references a same-namespace CA certificate source.
+                                                              LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                              sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                              sources are cluster scoped and referenced by name; the key does not apply.
                                                               An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                             properties:
                                                               key:
                                                                 description: |-
                                                                   Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                  Omitted defaults to `ca.crt`.
+                                                                  Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                 maxLength: 253
                                                                 minLength: 1
                                                                 pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -3591,6 +3602,7 @@ spec:
                                                                 enum:
                                                                 - ConfigMap
                                                                 - Secret
+                                                                - ClusterTrustBundle
                                                                 type: string
                                                               name:
                                                                 description: Name
@@ -4775,13 +4787,15 @@ spec:
                                                                 system's trusted certificates are used.
                                                               items:
                                                                 description: |-
-                                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                                 properties:
                                                                   key:
                                                                     description: |-
                                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                      Omitted defaults to `ca.crt`.
+                                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                     maxLength: 253
                                                                     minLength: 1
                                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -4796,6 +4810,7 @@ spec:
                                                                     enum:
                                                                     - ConfigMap
                                                                     - Secret
+                                                                    - ClusterTrustBundle
                                                                     type: string
                                                                   name:
                                                                     description: Name
@@ -5395,13 +5410,15 @@ spec:
                                                                 system's trusted certificates are used.
                                                               items:
                                                                 description: |-
-                                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                                 properties:
                                                                   key:
                                                                     description: |-
                                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                      Omitted defaults to `ca.crt`.
+                                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                     maxLength: 253
                                                                     minLength: 1
                                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -5416,6 +5433,7 @@ spec:
                                                                     enum:
                                                                     - ConfigMap
                                                                     - Secret
+                                                                    - ClusterTrustBundle
                                                                     type: string
                                                                   name:
                                                                     description: Name
@@ -6435,13 +6453,15 @@ spec:
                                                             system's trusted certificates are used.
                                                           items:
                                                             description: |-
-                                                              LocalCACertificateRef references a same-namespace CA certificate source.
+                                                              LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                              sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                              sources are cluster scoped and referenced by name; the key does not apply.
                                                               An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                             properties:
                                                               key:
                                                                 description: |-
                                                                   Key within the referenced source holding the PEM-encoded CA bundle.
-                                                                  Omitted defaults to `ca.crt`.
+                                                                  Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                                 maxLength: 253
                                                                 minLength: 1
                                                                 pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -6455,6 +6475,7 @@ spec:
                                                                 enum:
                                                                 - ConfigMap
                                                                 - Secret
+                                                                - ClusterTrustBundle
                                                                 type: string
                                                               name:
                                                                 description: Name
@@ -9436,13 +9457,15 @@ spec:
                                           system's trusted certificates are used.
                                         items:
                                           description: |-
-                                            LocalCACertificateRef references a same-namespace CA certificate source.
+                                            LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                            sources are read from the same namespace as the policy. ClusterTrustBundle
+                                            sources are cluster scoped and referenced by name; the key does not apply.
                                             An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                           properties:
                                             key:
                                               description: |-
                                                 Key within the referenced source holding the PEM-encoded CA bundle.
-                                                Omitted defaults to `ca.crt`.
+                                                Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                               maxLength: 253
                                               minLength: 1
                                               pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -9454,6 +9477,7 @@ spec:
                                               enum:
                                               - ConfigMap
                                               - Secret
+                                              - ClusterTrustBundle
                                               type: string
                                             name:
                                               description: Name of the referenced
@@ -12831,13 +12855,15 @@ spec:
                                         system's trusted certificates are used.
                                       items:
                                         description: |-
-                                          LocalCACertificateRef references a same-namespace CA certificate source.
+                                          LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                          sources are read from the same namespace as the policy. ClusterTrustBundle
+                                          sources are cluster scoped and referenced by name; the key does not apply.
                                           An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                         properties:
                                           key:
                                             description: |-
                                               Key within the referenced source holding the PEM-encoded CA bundle.
-                                              Omitted defaults to `ca.crt`.
+                                              Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                             maxLength: 253
                                             minLength: 1
                                             pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -12849,6 +12875,7 @@ spec:
                                             enum:
                                             - ConfigMap
                                             - Secret
+                                            - ClusterTrustBundle
                                             type: string
                                           name:
                                             description: Name of the referenced CA
@@ -13861,13 +13888,15 @@ spec:
                                                 system's trusted certificates are used.
                                               items:
                                                 description: |-
-                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                 properties:
                                                   key:
                                                     description: |-
                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                      Omitted defaults to `ca.crt`.
+                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                     maxLength: 253
                                                     minLength: 1
                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -13879,6 +13908,7 @@ spec:
                                                     enum:
                                                     - ConfigMap
                                                     - Secret
+                                                    - ClusterTrustBundle
                                                     type: string
                                                   name:
                                                     description: Name of the referenced
@@ -14385,13 +14415,15 @@ spec:
                                                 system's trusted certificates are used.
                                               items:
                                                 description: |-
-                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                 properties:
                                                   key:
                                                     description: |-
                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                      Omitted defaults to `ca.crt`.
+                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                     maxLength: 253
                                                     minLength: 1
                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -14403,6 +14435,7 @@ spec:
                                                     enum:
                                                     - ConfigMap
                                                     - Secret
+                                                    - ClusterTrustBundle
                                                     type: string
                                                   name:
                                                     description: Name of the referenced
@@ -14933,13 +14966,15 @@ spec:
                                                 system's trusted certificates are used.
                                               items:
                                                 description: |-
-                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                 properties:
                                                   key:
                                                     description: |-
                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                      Omitted defaults to `ca.crt`.
+                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                     maxLength: 253
                                                     minLength: 1
                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -14951,6 +14986,7 @@ spec:
                                                     enum:
                                                     - ConfigMap
                                                     - Secret
+                                                    - ClusterTrustBundle
                                                     type: string
                                                   name:
                                                     description: Name of the referenced
@@ -15820,13 +15856,15 @@ spec:
                                             system's trusted certificates are used.
                                           items:
                                             description: |-
-                                              LocalCACertificateRef references a same-namespace CA certificate source.
+                                              LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                              sources are read from the same namespace as the policy. ClusterTrustBundle
+                                              sources are cluster scoped and referenced by name; the key does not apply.
                                               An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                             properties:
                                               key:
                                                 description: |-
                                                   Key within the referenced source holding the PEM-encoded CA bundle.
-                                                  Omitted defaults to `ca.crt`.
+                                                  Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                 maxLength: 253
                                                 minLength: 1
                                                 pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -15838,6 +15876,7 @@ spec:
                                                 enum:
                                                 - ConfigMap
                                                 - Secret
+                                                - ClusterTrustBundle
                                                 type: string
                                               name:
                                                 description: Name of the referenced
@@ -16874,13 +16913,15 @@ spec:
                                                 system's trusted certificates are used.
                                               items:
                                                 description: |-
-                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                 properties:
                                                   key:
                                                     description: |-
                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                      Omitted defaults to `ca.crt`.
+                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                     maxLength: 253
                                                     minLength: 1
                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -16892,6 +16933,7 @@ spec:
                                                     enum:
                                                     - ConfigMap
                                                     - Secret
+                                                    - ClusterTrustBundle
                                                     type: string
                                                   name:
                                                     description: Name of the referenced
@@ -17398,13 +17440,15 @@ spec:
                                                 system's trusted certificates are used.
                                               items:
                                                 description: |-
-                                                  LocalCACertificateRef references a same-namespace CA certificate source.
+                                                  LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                                  sources are read from the same namespace as the policy. ClusterTrustBundle
+                                                  sources are cluster scoped and referenced by name; the key does not apply.
                                                   An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                                 properties:
                                                   key:
                                                     description: |-
                                                       Key within the referenced source holding the PEM-encoded CA bundle.
-                                                      Omitted defaults to `ca.crt`.
+                                                      Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                     maxLength: 253
                                                     minLength: 1
                                                     pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -17416,6 +17460,7 @@ spec:
                                                     enum:
                                                     - ConfigMap
                                                     - Secret
+                                                    - ClusterTrustBundle
                                                     type: string
                                                   name:
                                                     description: Name of the referenced
@@ -18298,13 +18343,15 @@ spec:
                                             system's trusted certificates are used.
                                           items:
                                             description: |-
-                                              LocalCACertificateRef references a same-namespace CA certificate source.
+                                              LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                                              sources are read from the same namespace as the policy. ClusterTrustBundle
+                                              sources are cluster scoped and referenced by name; the key does not apply.
                                               An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                                             properties:
                                               key:
                                                 description: |-
                                                   Key within the referenced source holding the PEM-encoded CA bundle.
-                                                  Omitted defaults to `ca.crt`.
+                                                  Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                                                 maxLength: 253
                                                 minLength: 1
                                                 pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -18316,6 +18363,7 @@ spec:
                                                 enum:
                                                 - ConfigMap
                                                 - Secret
+                                                - ClusterTrustBundle
                                                 type: string
                                               name:
                                                 description: Name of the referenced
@@ -21770,13 +21818,15 @@ spec:
                           system's trusted certificates are used.
                         items:
                           description: |-
-                            LocalCACertificateRef references a same-namespace CA certificate source.
+                            LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+                            sources are read from the same namespace as the policy. ClusterTrustBundle
+                            sources are cluster scoped and referenced by name; the key does not apply.
                             An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
                           properties:
                             key:
                               description: |-
                                 Key within the referenced source holding the PEM-encoded CA bundle.
-                                Omitted defaults to `ca.crt`.
+                                Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
                               maxLength: 253
                               minLength: 1
                               pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
@@ -21787,6 +21837,7 @@ spec:
                               enum:
                               - ConfigMap
                               - Secret
+                              - ClusterTrustBundle
                               type: string
                             name:
                               description: Name of the referenced CA certificate source.

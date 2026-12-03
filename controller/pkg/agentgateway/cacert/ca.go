@@ -5,6 +5,7 @@ import (
 
 	"istio.io/istio/pkg/kube/krt"
 	"istio.io/istio/pkg/ptr"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/cert"
@@ -37,6 +38,7 @@ func Resolve(
 	krtctx krt.HandlerContext,
 	configMaps krt.Collection[*corev1.ConfigMap],
 	secrets krt.Collection[*corev1.Secret],
+	clusterTrustBundles krt.Collection[*certificatesv1.ClusterTrustBundle],
 	namespace string,
 	ref agentgateway.LocalCACertificateRef,
 ) (string, error) {
@@ -66,17 +68,36 @@ func Resolve(
 		if !ok || len(caCRT) == 0 {
 			return "", fmt.Errorf("error extracting CA cert from Secret %s: missing key %q", nn, key)
 		}
+	case "ClusterTrustBundle":
+		if clusterTrustBundles == nil {
+			return "", fmt.Errorf("the cluster does not serve the ClusterTrustBundle API")
+		}
+		bundle := ptr.Flatten(krt.FetchOne(krtctx, clusterTrustBundles, krt.FilterKey(string(ref.Name))))
+		if bundle == nil {
+			return "", fmt.Errorf("ClusterTrustBundle %s not found", ref.Name)
+		}
+		if bundle.Spec.TrustBundle == "" {
+			return "", fmt.Errorf("error extracting CA cert from ClusterTrustBundle %s: empty trustBundle", ref.Name)
+		}
+		caCRT = []byte(bundle.Spec.TrustBundle)
 	default:
 		return "", fmt.Errorf("unsupported CA certificate reference kind %q", ref.Kind)
 	}
 
 	certificates, err := cert.ParseCertsPEM(caCRT)
 	if err != nil {
-		return "", fmt.Errorf("invalid CA certificate in %s %s key %q: %w", kind, nn, key, err)
+		return "", fmt.Errorf("invalid CA certificate in %s: %w", caRefDescription(kind, nn, key, ref), err)
 	}
 	normalized, err := cert.EncodeCertificates(certificates...)
 	if err != nil {
-		return "", fmt.Errorf("invalid CA certificate in %s %s key %q: %w", kind, nn, key, err)
+		return "", fmt.Errorf("invalid CA certificate in %s: %w", caRefDescription(kind, nn, key, ref), err)
 	}
 	return string(normalized), nil
+}
+
+func caRefDescription(kind string, nn types.NamespacedName, key string, ref agentgateway.LocalCACertificateRef) string {
+	if kind == "ClusterTrustBundle" {
+		return fmt.Sprintf("%s %s", kind, ref.Name)
+	}
+	return fmt.Sprintf("%s %s key %q", kind, nn, key)
 }

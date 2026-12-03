@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"istio.io/istio/pkg/kube/krt"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	gwv1 "sigs.k8s.io/gateway-api/apis/v1"
@@ -169,6 +170,30 @@ func TestTranslateBackendTLSCAReference(t *testing.T) {
 				t.Fatalf("root CA = %q, want %q", got, tt.wantRoot)
 			}
 		})
+	}
+}
+
+func TestTranslateBackendTLSCAClusterTrustBundle(t *testing.T) {
+	ca := testCAPEM(t, 1)
+	ctx := backendTLSContext(t, nil, nil)
+	ctx.Collections.ClusterTrustBundles = krt.NewStaticCollection(nil, []*certificatesv1.ClusterTrustBundle{{
+		ObjectMeta: metav1.ObjectMeta{Name: "corporate-roots"},
+		Spec:       certificatesv1.ClusterTrustBundleSpec{TrustBundle: string(ca)},
+	}}, krt.WithName("plugins/backendTLSClusterTrustBundles"))
+
+	policies, err := TranslateInlineBackendPolicy(ctx, "default", &agentgateway.BackendFull{
+		TLS: &agentgateway.BackendTLS{CACertificateRefs: []agentgateway.LocalCACertificateRef{{
+			Name: "corporate-roots", Kind: "ClusterTrustBundle",
+		}}},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(policies) != 1 || policies[0].GetBackendTls() == nil {
+		t.Fatalf("translated policies = %#v, want one backend TLS policy", policies)
+	}
+	if got := policies[0].GetBackendTls().GetRoot(); string(got) != string(ca) {
+		t.Fatalf("root CA = %q, want %q", got, ca)
 	}
 }
 

@@ -567,7 +567,9 @@ const (
 	InsecureTLSModeHostname InsecureTLSMode = "Hostname"
 )
 
-// LocalCACertificateRef references a same-namespace CA certificate source.
+// LocalCACertificateRef references a CA certificate source. ConfigMap and Secret
+// sources are read from the same namespace as the policy. ClusterTrustBundle
+// sources are cluster scoped and referenced by name; the key does not apply.
 // An omitted kind defaults to ConfigMap, and an omitted key to `ca.crt`.
 //
 // +structType=atomic
@@ -577,12 +579,12 @@ type LocalCACertificateRef struct {
 	Name gwv1.ObjectName `json:"name"`
 
 	// Kind of the referenced CA certificate source. Omitted defaults to ConfigMap.
-	// +kubebuilder:validation:Enum=ConfigMap;Secret
+	// +kubebuilder:validation:Enum=ConfigMap;Secret;ClusterTrustBundle
 	// +optional
 	Kind string `json:"kind,omitempty"`
 
 	// Key within the referenced source holding the PEM-encoded CA bundle.
-	// Omitted defaults to `ca.crt`.
+	// Omitted defaults to `ca.crt`. Ignored for ClusterTrustBundle sources.
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`

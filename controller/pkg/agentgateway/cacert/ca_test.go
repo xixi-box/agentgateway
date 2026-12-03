@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"istio.io/istio/pkg/kube/krt"
+	certificatesv1 "k8s.io/api/certificates/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 	"github.com/agentgateway/agentgateway/controller/pkg/agentgateway/cacert"
@@ -179,6 +181,73 @@ func TestResolveKey(t *testing.T) {
 	}
 }
 
+// TestResolveClusterTrustBundle covers selecting a ClusterTrustBundle CA source.
+func TestResolveClusterTrustBundle(t *testing.T) {
+	const namespace = "default"
+	bundleCA := testCAPEM(t, 1)
+	bundle := &certificatesv1.ClusterTrustBundle{
+		ObjectMeta: metav1.ObjectMeta{Name: "corporate-roots"},
+		Spec:       certificatesv1.ClusterTrustBundleSpec{TrustBundle: string(bundleCA)},
+	}
+
+	tests := []struct {
+		name          string
+		bundles       []*certificatesv1.ClusterTrustBundle
+		ref           agentgateway.LocalCACertificateRef
+		want          []byte
+		wantErr       string
+		nilCollection bool
+	}{
+		{
+			name:    "ClusterTrustBundle",
+			bundles: []*certificatesv1.ClusterTrustBundle{bundle},
+			ref:     agentgateway.LocalCACertificateRef{Kind: "ClusterTrustBundle", Name: "corporate-roots"},
+			want:    bundleCA,
+		},
+		{
+			name:    "missing ClusterTrustBundle",
+			ref:     agentgateway.LocalCACertificateRef{Kind: "ClusterTrustBundle", Name: "corporate-roots"},
+			wantErr: "ClusterTrustBundle corporate-roots not found",
+		},
+		{
+			name:          "cluster does not serve ClusterTrustBundle",
+			ref:           agentgateway.LocalCACertificateRef{Kind: "ClusterTrustBundle", Name: "corporate-roots"},
+			wantErr:       "the cluster does not serve the ClusterTrustBundle API",
+			nilCollection: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var bundles krt.Collection[*certificatesv1.ClusterTrustBundle]
+			if !tt.nilCollection {
+				bundles = krt.NewStaticCollection(nil, tt.bundles, krt.WithName("cacert/ClusterTrustBundles"))
+			}
+			got, err := cacert.Resolve(
+				krt.TestingDummyContext{},
+				krt.NewStaticCollection[*corev1.ConfigMap](nil, nil, krt.WithName("cacert/ConfigMaps")),
+				krt.NewStaticCollection[*corev1.Secret](nil, nil, krt.WithName("cacert/Secrets")),
+				bundles,
+				namespace,
+				tt.ref,
+			)
+
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want substring %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != string(tt.want) {
+				t.Fatalf("CA = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func resolve(
 	t *testing.T,
 	namespace string,
@@ -199,6 +268,7 @@ func resolve(
 		krt.TestingDummyContext{},
 		krt.NewStaticCollection(nil, configMaps, krt.WithName("cacert/ConfigMaps")),
 		krt.NewStaticCollection(nil, secrets, krt.WithName("cacert/Secrets")),
+		nil,
 		namespace,
 		ref,
 	)

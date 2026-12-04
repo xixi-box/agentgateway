@@ -252,6 +252,12 @@ fn tool_error_body(
 }
 
 impl Error {
+	/// Transport failures are safe to retry when a retry policy opts in; protocol and
+	/// request errors are not.
+	pub fn is_retryable(&self) -> bool {
+		matches!(self, Error::SendError(_, _))
+	}
+
 	/// A client-safe message; Display retains the internal diagnostic details.
 	pub fn external_message(&self) -> Cow<'static, str> {
 		let msg = match self {

@@ -1365,6 +1365,90 @@ async fn stateless_vnext_tools_list_reaches_upstream() {
 }
 
 #[tokio::test]
+async fn retry_policy_retries_mcp_transport_failure() {
+	use std::sync::atomic::{AtomicUsize, Ordering};
+
+	let upstream = mock_streamable_http_server(false).await;
+
+	// Drop the first upstream connection without responding, like an upstream that
+	// restarts mid-request, then proxy subsequent connections to the real server.
+	let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let proxy_addr = listener.local_addr().unwrap();
+	let connections = Arc::new(AtomicUsize::new(0));
+	let accepted = connections.clone();
+	let upstream_addr = upstream.addr;
+	tokio::spawn(async move {
+		loop {
+			let Ok((mut downstream, _)) = listener.accept().await else {
+				break;
+			};
+			let attempt = accepted.fetch_add(1, Ordering::SeqCst);
+			tokio::spawn(async move {
+				if attempt == 0 {
+					drop(downstream);
+					return;
+				}
+				let Ok(mut upstream) = tokio::net::TcpStream::connect(upstream_addr).await else {
+					return;
+				};
+				let _ = tokio::io::copy_bidirectional(&mut downstream, &mut upstream).await;
+			});
+		}
+	});
+
+	let mut t = setup_proxy_test("{}")
+		.unwrap()
+		.with_mcp_backend_policies(proxy_addr, false, false, vec![])
+		.with_bind(simple_bind())
+		.with_route(basic_route(proxy_addr));
+	t.attach_route_policy(serde_json::json!({
+		"retry": {
+			"attempts": 1,
+			"backoff": "100ms",
+			"codes": [500, 502, 503]
+		}
+	}))
+	.await;
+	let io = t.serve_real_listener(BIND_KEY).await;
+
+	let client = reqwest::Client::new();
+	let url = format!("http://{io}/mcp");
+	let body = serde_json::json!({
+		"jsonrpc": "2.0",
+		"id": 1,
+		"method": "tools/list",
+		"params": {
+			"_meta": {
+				"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+				"io.modelcontextprotocol/clientInfo": {"name": "retry-client", "version": "0"},
+				"io.modelcontextprotocol/clientCapabilities": {}
+			}
+		}
+	});
+	let resp = mcp_json_post(&client, &url, &body)
+		.header("mcp-protocol-version", "2026-07-28")
+		.header("mcp-method", "tools/list")
+		.send()
+		.await
+		.unwrap();
+	let status = resp.status();
+	let text = resp.text().await.unwrap();
+	assert_eq!(
+		status,
+		reqwest::StatusCode::OK,
+		"expected retry to recover from the dropped connection, got {text}"
+	);
+	assert!(
+		text.contains("echo"),
+		"expected upstream tools after retry, got {text}"
+	);
+	assert!(
+		connections.load(Ordering::SeqCst) >= 2,
+		"expected the retry to open another upstream connection"
+	);
+}
+
+#[tokio::test]
 async fn modern_client_multiplex_mixed_servers_falls_back_to_legacy_initialize() {
 	let down = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
 	let down_addr = down.local_addr().unwrap();

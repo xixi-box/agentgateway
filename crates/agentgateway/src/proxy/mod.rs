@@ -422,6 +422,7 @@ impl ProxyError {
 			ProxyError::UpstreamCallFailed(_) => true,
 			ProxyError::UpstreamCallTimeout => true,
 			ProxyError::DnsResolution { .. } => true,
+			ProxyError::MCP(e) => e.is_retryable(),
 			_ => false,
 		}
 	}
@@ -1041,6 +1042,18 @@ pub fn resolve_simple_backend_with_binds(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn mcp_transport_errors_are_retryable() {
+		let transport = ProxyError::MCP(mcp::Error::SendError(None, "connection closed".into()));
+		assert!(transport.is_retryable());
+
+		let protocol = ProxyError::MCP(mcp::Error::InvalidParams(
+			Some(rmcp::model::RequestId::Number(1)),
+			"bad params".into(),
+		));
+		assert!(!protocol.is_retryable());
+	}
 
 	#[test]
 	fn credential_removal_failure_is_not_an_authentication_challenge() {

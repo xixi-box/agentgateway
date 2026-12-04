@@ -43,6 +43,63 @@ fn records_request_drops() {
 }
 
 #[test]
+fn omits_status_from_error_tool_result() {
+	let request: types::messages::Request = serde_json::from_value(json!({
+		"model": "gpt-5.6-luna",
+		"max_tokens": 1024,
+		"tools": [{"name": "lookup", "input_schema": {"type": "object"}}],
+		"messages": [
+			{"role": "assistant", "content": [
+				{"type": "tool_use", "id": "call_1", "name": "lookup", "input": {"q": "x"}},
+			]},
+			{"role": "user", "content": [
+				{"type": "tool_result", "tool_use_id": "call_1", "is_error": true, "content": "File not found"},
+			]},
+		],
+	}))
+	.expect("failed to parse request");
+	let request = from_messages::translate_request(&request).expect("translates");
+	let wire = serde_json::to_value(request).expect("responses request serializes");
+	let output = wire["input"]
+		.as_array()
+		.expect("input is an array")
+		.iter()
+		.find(|item| item["type"] == "function_call_output")
+		.expect("the tool result is sent");
+	assert_eq!(output["call_id"], "call_1");
+	assert_eq!(output["output"], "File not found");
+	assert_eq!(output.get("status"), None);
+}
+
+#[test]
+fn keeps_completed_status_on_successful_tool_result() {
+	let request: types::messages::Request = serde_json::from_value(json!({
+		"model": "gpt-5.6-luna",
+		"max_tokens": 1024,
+		"tools": [{"name": "lookup", "input_schema": {"type": "object"}}],
+		"messages": [
+			{"role": "assistant", "content": [
+				{"type": "tool_use", "id": "call_1", "name": "lookup", "input": {"q": "x"}},
+			]},
+			{"role": "user", "content": [
+				{"type": "tool_result", "tool_use_id": "call_1", "content": "sunny"},
+			]},
+		],
+	}))
+	.expect("failed to parse request");
+	let request = from_messages::translate_request(&request).expect("translates");
+	let wire = serde_json::to_value(request).expect("responses request serializes");
+	let output = wire["input"]
+		.as_array()
+		.expect("input is an array")
+		.iter()
+		.find(|item| item["type"] == "function_call_output")
+		.expect("the tool result is sent");
+	assert_eq!(output["output"], "sunny");
+	assert_eq!(output["status"], "completed");
+}
+
+#[test]
 fn records_completions_request_drops() {
 	let (_, dropped) = translate_completions(&drop_request()).expect("translates");
 	let dropped = dropped

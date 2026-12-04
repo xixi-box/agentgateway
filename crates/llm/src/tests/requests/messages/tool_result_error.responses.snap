@@ -55,8 +55,7 @@ info:
       {
         "type": "function_call_output",
         "call_id": "toolu_01",
-        "output": "Error: location not found",
-        "status": "incomplete"
+        "output": "Error: location not found"
       }
     ],
     "model": "claude-opus-4-6",

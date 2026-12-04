@@ -284,18 +284,16 @@ pub mod request {
 						cache,
 					} => {
 						push_input_message("user", std::mem::take(&mut content), out);
-						let status = if is_error.unwrap_or_default() {
-							"incomplete"
-						} else {
-							"completed"
-						};
 						let output = self.tool_result_output(result, cache, path)?;
-						out.push(RawInputItem::from_value(json!({
+						let mut item = json!({
 							"type": "function_call_output",
 							"call_id": call_id,
 							"output": output,
-							"status": status,
-						})));
+						});
+						if !is_error.unwrap_or_default() {
+							item["status"] = json!("completed");
+						}
+						out.push(RawInputItem::from_value(item));
 					},
 					Part::Reasoning { .. } | Part::RedactedReasoning { .. } | Part::ToolCall { .. } => {
 						self.drop(path);

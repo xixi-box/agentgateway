@@ -1048,6 +1048,11 @@ impl Policy {
 				},
 				result => result?,
 			};
+		let outcome = if matches!(guard.kind, RequestGuardKind::Webhook(_)) {
+			Self::apply_webhook_rejection_headers(outcome, &guard.rejection)
+		} else {
+			outcome
+		};
 		let (action, rejection) = Self::apply_request_guard_outcome(outcome, req)?;
 		record_guardrail(
 			guardrail_log,
@@ -1663,6 +1668,21 @@ impl Policy {
 		Self::webhook_request_outcome(whr.action, &sent, req)
 	}
 
+	/// Webhook verdicts provide the status and body, but the guard's configured
+	/// rejection headers apply to them like every other guard kind.
+	fn apply_webhook_rejection_headers<M>(
+		outcome: GuardrailOutcome<M>,
+		rejection: &RequestRejection,
+	) -> GuardrailOutcome<M> {
+		match outcome {
+			GuardrailOutcome::Rejected(mut response) => {
+				rejection.apply_headers(&mut response);
+				GuardrailOutcome::Rejected(response)
+			},
+			other => other,
+		}
+	}
+
 	/// Apply a same-shape Mask as text patches so request structure survives. The reply is one
 	/// string per message, so it goes in the message's last text slot and the others are cleared.
 	/// Any other shape keeps the v1 meaning of "here is the new conversation".
@@ -2047,6 +2067,11 @@ impl Policy {
 				},
 				result => result?,
 			};
+		let outcome = if matches!(guard.kind, ResponseGuardKind::Webhook(_)) {
+			Self::apply_webhook_rejection_headers(outcome, &guard.rejection)
+		} else {
+			outcome
+		};
 
 		if streaming && matches!(outcome, GuardrailOutcome::Masked(_)) {
 			// Streaming cannot apply masking; do not report this as a passed check.
@@ -2253,15 +2278,17 @@ impl RequestRejection {
 			.status(self.status)
 			.body(http::Body::from(self.body.clone()))
 			.expect("static request should succeed");
+		self.apply_headers(&mut response);
+		response
+	}
 
-		// Apply header modifications if present
+	/// Apply the configured header modifications to an existing rejection response.
+	pub fn apply_headers(&self, response: &mut Response) {
 		if let Some(ref headers) = self.headers
 			&& let Err(e) = headers.apply(response.headers_mut())
 		{
 			warn!("Failed to apply rejection response headers: {}", e);
 		}
-
-		response
 	}
 }
 

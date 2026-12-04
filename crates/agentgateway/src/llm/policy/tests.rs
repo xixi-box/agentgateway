@@ -370,6 +370,161 @@ fn webhook_reject_records_guardrail_info() {
 	);
 }
 
+/// A webhook verdict supplies the status and body, but the guard's own
+/// `rejection.headers` must still mark the gateway's response.
+#[tokio::test]
+async fn webhook_request_rejection_applies_guard_headers() {
+	use crate::types::agent::{SimpleBackendReference, SimpleBackendReferenceWithPolicies, Target};
+	use wiremock::matchers::{method, path};
+	use wiremock::{Mock, MockServer, ResponseTemplate};
+
+	let server = MockServer::start().await;
+	Mock::given(method("POST"))
+		.and(path("/request"))
+		.respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+			"action": {
+				"body": "blocked by webhook",
+				"status_code": 403,
+				"reason": "policy violation"
+			}
+		})))
+		.mount(&server)
+		.await;
+
+	let guard = RequestGuard {
+		rejection: RequestRejection {
+			headers: Some(HeaderModifier {
+				set: vec![(
+					HeaderName::from_static("x-guard"),
+					HeaderValue::from_static("reject"),
+				)],
+				add: vec![],
+				remove: vec![],
+				invalid: None,
+			}),
+			..Default::default()
+		},
+		scope: default_content_scope(),
+		kind: RequestGuardKind::Webhook(Webhook {
+			target: SimpleBackendReferenceWithPolicies {
+				target: Arc::new(SimpleBackendReference::InlineBackend(Target::Address(
+					*server.address(),
+				))),
+				policies: vec![],
+			}
+			.into(),
+			headers: Default::default(),
+			forward_header_matches: vec![],
+			failure_mode: FailureMode::FailClosed,
+			action: RejectAuditAction::Reject,
+		}),
+	};
+	let policy = Policy {
+		prompt_guard: Some(PromptGuard {
+			streaming: Default::default(),
+			request: vec![guard],
+			response: vec![],
+		}),
+		..Default::default()
+	};
+	let client = crate::test_helpers::policy_client();
+	let mut req = TextRequest {
+		content: "hello".to_string(),
+	};
+	let response = policy
+		.apply_prompt_guard(&client, &mut req, &HeaderMap::new(), None, None, None)
+		.await
+		.unwrap()
+		.map(|(response, _)| response)
+		.expect("webhook rejection should be enforced");
+	assert_eq!(response.status(), StatusCode::FORBIDDEN);
+	assert_eq!(
+		response
+			.headers()
+			.get("x-guard")
+			.expect("webhook rejection should include the guard's x-guard header"),
+		HeaderValue::from_static("reject")
+	);
+	let body = response.into_body().collect().await.unwrap().to_bytes();
+	assert_eq!(body, Bytes::from_static(b"blocked by webhook"));
+}
+
+/// The response guard path builds its rejection separately and must apply the
+/// configured headers too.
+#[tokio::test]
+async fn webhook_response_rejection_applies_guard_headers() {
+	use crate::types::agent::{SimpleBackendReference, SimpleBackendReferenceWithPolicies, Target};
+	use wiremock::matchers::{method, path};
+	use wiremock::{Mock, MockServer, ResponseTemplate};
+
+	let server = MockServer::start().await;
+	Mock::given(method("POST"))
+		.and(path("/response"))
+		.respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+			"action": {
+				"body": "blocked by webhook",
+				"status_code": 403,
+				"reason": "policy violation"
+			}
+		})))
+		.mount(&server)
+		.await;
+
+	let guard = ResponseGuard {
+		rejection: RequestRejection {
+			headers: Some(HeaderModifier {
+				set: vec![(
+					HeaderName::from_static("x-guard"),
+					HeaderValue::from_static("reject"),
+				)],
+				add: vec![],
+				remove: vec![],
+				invalid: None,
+			}),
+			..Default::default()
+		},
+		scope: default_response_scope(),
+		kind: ResponseGuardKind::Webhook(Webhook {
+			target: SimpleBackendReferenceWithPolicies {
+				target: Arc::new(SimpleBackendReference::InlineBackend(Target::Address(
+					*server.address(),
+				))),
+				policies: vec![],
+			}
+			.into(),
+			headers: Default::default(),
+			forward_header_matches: vec![],
+			failure_mode: FailureMode::FailClosed,
+			action: RejectAuditAction::Reject,
+		}),
+	};
+	let client = crate::test_helpers::policy_client();
+	let mut resp = TextResponse {
+		content: "hello".to_string(),
+	};
+	let response = Policy::apply_response_prompt_guard(
+		&client,
+		&mut resp,
+		&HeaderMap::new(),
+		&vec![guard],
+		None,
+		None,
+	)
+	.await
+	.unwrap()
+	.expect("webhook rejection should be enforced");
+	assert_eq!(response.status(), StatusCode::FORBIDDEN);
+	assert_eq!(
+		response
+			.headers()
+			.get("x-guard")
+			.expect("webhook rejection should include the guard's x-guard header"),
+		HeaderValue::from_static("reject")
+	);
+	let body = response.into_body().collect().await.unwrap().to_bytes();
+	assert_eq!(body, Bytes::from_static(b"blocked by webhook"));
+}
+
 #[test]
 fn test_get_webhook_forward_headers() {
 	let mut headers = HeaderMap::new();
